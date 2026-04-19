@@ -11,9 +11,10 @@ DATABASE_PATH = os.path.join(BASE_DIR, 'alphacore.db')
 SQLALCHEMY_DATABASE_URI = f'sqlite:///{DATABASE_PATH}'
 SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-# 沪深300配置
-INDEX_CODE = "000300"  # 沪深300指数代码
-INDEX_NAME = "沪深300"
+# 沿深300ETF配置
+INDEX_CODE = "510300"  # 沿深300ETF华泰柏瑞
+INDEX_NAME = "沿深300ETF"
+IS_ETF = True  # 是否为ETF
 
 # 定投配置
 MONTHLY_BASE_AMOUNT = 20000  # 每月基础投入金额（元）

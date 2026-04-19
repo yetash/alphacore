@@ -20,11 +20,12 @@ except:
 
 
 class IndexDataFetcher:
-    """指数数据获取器"""
+    """指数/ETF数据获取器"""
     
-    def __init__(self, index_code="000300"):
+    def __init__(self, index_code="510300", is_etf=True):
         self.index_code = index_code
-        self.index_name = "沪深300"
+        self.is_etf = is_etf
+        self.index_name = "沿深300ETF" if is_etf else "沿深300"
         self.use_tushare = False  # 是否使用Tushare
     
     def fetch_history_data(self, start_date=None, end_date=None):
@@ -71,14 +72,25 @@ class IndexDataFetcher:
         return df
     
     def _fetch_from_akshare(self, start_date, end_date):
-        """从AKShare获取数据"""
+        """从AKShare获取数据（支持指数和ETF）"""
         try:
-            df = ak.index_zh_a_hist(
-                symbol=self.index_code,
-                period="daily",
-                start_date=start_date,
-                end_date=end_date
-            )
+            if self.is_etf:
+                # ETF使用fund_etf_hist_em
+                df = ak.fund_etf_hist_em(
+                    symbol=self.index_code,
+                    period="daily",
+                    start_date=start_date,
+                    end_date=end_date,
+                    adjust="qfq"  # 前复权
+                )
+            else:
+                # 指数使用index_zh_a_hist
+                df = ak.index_zh_a_hist(
+                    symbol=self.index_code,
+                    period="daily",
+                    start_date=start_date,
+                    end_date=end_date
+                )
             
             if df is None or df.empty:
                 return None
@@ -95,7 +107,13 @@ class IndexDataFetcher:
             })
             
             df['date'] = pd.to_datetime(df['date'])
-            df = self._add_valuation_data(df)
+            
+            # ETF没有估值数据，设为None
+            if self.is_etf:
+                df['pe_ttm'] = None
+                df['pb'] = None
+            else:
+                df = self._add_valuation_data(df)
             
             return df
             
@@ -222,7 +240,7 @@ class IndexDataFetcher:
             return None
     
     def _fetch_from_eastmoney(self, start_date, end_date):
-        """从东方财富获取数据（包含PE估值）"""
+        """从东方财富获取数据（支持指数和ETF）"""
         try:
             import requests
             import json
@@ -234,12 +252,18 @@ class IndexDataFetcher:
             start = start_date.replace('-', '')
             end = end_date.replace('-', '')
             
+            # 根据代码判断市场（510xxx是上交所ETF，159xxx是深交所ETF）
+            if self.index_code.startswith('51') or self.index_code.startswith('00'):
+                market = '1'  # 上海
+            else:
+                market = '0'  # 深圳
+            
             params = {
-                'secid': f"1.{self.index_code}",  # 1表示上海
+                'secid': f"{market}.{self.index_code}",
                 'fields1': 'f1,f2,f3,f4,f5,f6',
                 'fields2': 'f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61',
                 'klt': '101',  # 日K
-                'fqt': '0',
+                'fqt': '1' if self.is_etf else '0',  # ETF需要前复权
                 'beg': start,
                 'end': end,
                 'smplmt': '10000',

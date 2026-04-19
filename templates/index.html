@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>沪深300定投分析系统</title>
+    <title>沪深300ETF定投分析系统</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         * {
@@ -239,6 +239,87 @@
             color: #666;
         }
         
+        /* 持仓概览样式 */
+        .portfolio-summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .portfolio-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .portfolio-item .label {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        
+        .portfolio-item .value {
+            font-size: 20px;
+            font-weight: 700;
+        }
+        
+        .portfolio-item .value.profit {
+            color: #e74c3c;
+        }
+        
+        .portfolio-item .value.loss {
+            color: #27ae60;
+        }
+        
+        .sell-suggestion {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .sell-suggestion.should-sell {
+            background: #fef5f5;
+            border: 2px solid #e74c3c;
+        }
+        
+        .sell-suggestion.hold {
+            background: #f0f9ff;
+            border: 2px solid #667eea;
+        }
+        
+        .sell-suggestion h4 {
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .sell-suggestion.should-sell h4 {
+            color: #e74c3c;
+        }
+        
+        .sell-suggestion.hold h4 {
+            color: #667eea;
+        }
+        
+        .profit-chart-container {
+            height: 250px;
+            margin-top: 20px;
+        }
+        
+        .no-position {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .no-position a {
+            color: #667eea;
+            text-decoration: none;
+        }
+        
         .btn {
             padding: 12px 24px;
             border: none;
@@ -338,7 +419,7 @@
 <body>
     <div class="container">
         <header>
-            <h1>沪深300定投分析系统</h1>
+            <h1>沪深300ETF定投分析系统</h1>
             <p>基于价值投资理念的智能定投策略分析与回测</p>
         </header>
         
@@ -405,7 +486,40 @@
                     <span class="value" id="strategyAmount">-</span>
                 </div>
             </div>
+            
+            <!-- 波动率自适应止盈建议 -->
+            <div id="stopProfitAdvice" style="margin: 20px 0; display: none;">
+                <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px 20px; border-radius: 8px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                        <h4 style="margin: 0; font-size: 16px;">
+                            <span id="adviceIcon">📊</span> 
+                            <span id="adviceTitle">智能止盈建议</span>
+                        </h4>
+                        <span id="adviceSignal" style="padding: 4px 12px; border-radius: 12px; font-size: 12px; background: rgba(255,255,255,0.2);">监控中</span>
+                    </div>
+                    <p id="adviceMessage" style="margin: 0 0 10px 0; font-size: 14px; opacity: 0.95;">加载中...</p>
+                    <div style="display: flex; gap: 20px; font-size: 12px; opacity: 0.85;">
+                        <span>年化波动率: <strong id="adviceVolatility">-</strong></span>
+                        <span>当前收益: <strong id="adviceReturn">-</strong></span>
+                        <span>建议回撤阈值: <strong id="adviceThreshold">-</strong></span>
+                    </div>
+                </div>
+                <div id="adviceReasons" style="margin-top: 10px; padding: 12px 15px; background: #f8f9fa; border-radius: 8px; font-size: 13px; color: #666;">
+                </div>
+            </div>
+            
             <div class="actions-list" id="actionsList">
+                <div class="loading-text">加载中...</div>
+            </div>
+        </div>
+        
+        <!-- 我的持仓卡片 -->
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2>我的持仓</h2>
+                <a href="/trades" class="btn btn-primary">管理买入记录</a>
+            </div>
+            <div id="portfolioContent">
                 <div class="loading-text">加载中...</div>
             </div>
         </div>
@@ -442,6 +556,7 @@
             loadDataStatus();
             loadCurrentIndex();
             loadStrategyActions();
+            loadPortfolio();
         });
         
         // 设置日期范围
@@ -532,6 +647,47 @@
                 
                 document.getElementById('strategyAmount').textContent = `¥${data.suggested_amount} (${data.multiplier}倍)`;
                 
+                // 更新波动率自适应止盈建议
+                if (data.stop_profit_advice) {
+                    const advice = data.stop_profit_advice;
+                    const adviceContainer = document.getElementById('stopProfitAdvice');
+                    adviceContainer.style.display = 'block';
+                    
+                    // 设置图标和标题
+                    const iconMap = {
+                        'strong': '⚠️',
+                        'moderate': '👀',
+                        'weak': '💡',
+                        'neutral': '📊'
+                    };
+                    document.getElementById('adviceIcon').textContent = iconMap[advice.signal_strength] || '📊';
+                    document.getElementById('adviceTitle').textContent = advice.should_stop_profit ? '止盈监控中' : '持有建议';
+                    
+                    // 设置信号强度标签
+                    const signalEl = document.getElementById('adviceSignal');
+                    const signalMap = {
+                        'strong': { text: '强烈信号', bg: 'rgba(231, 76, 60, 0.3)' },
+                        'moderate': { text: '中等信号', bg: 'rgba(243, 156, 18, 0.3)' },
+                        'weak': { text: '弱信号', bg: 'rgba(102, 126, 234, 0.3)' },
+                        'neutral': { text: '正常', bg: 'rgba(255,255,255,0.2)' }
+                    };
+                    const signal = signalMap[advice.signal_strength] || signalMap['neutral'];
+                    signalEl.textContent = signal.text;
+                    signalEl.style.background = signal.bg;
+                    
+                    // 设置消息
+                    document.getElementById('adviceMessage').textContent = advice.message;
+                    
+                    // 设置指标
+                    document.getElementById('adviceVolatility').textContent = `${data.volatility}% (${advice.volatility_level})`;
+                    document.getElementById('adviceReturn').textContent = `${data.current_return_rate}%`;
+                    document.getElementById('adviceThreshold').textContent = `${advice.stop_profit_threshold}%`;
+                    
+                    // 设置原因列表
+                    const reasonsHtml = advice.reason.map(r => `• ${r}`).join('<br>');
+                    document.getElementById('adviceReasons').innerHTML = `<strong>分析依据：</strong><br>${reasonsHtml}`;
+                }
+                
                 // 更新操作列表
                 const actionsHtml = data.actions.map(action => `
                     <div class="action-item ${action.status_class}">
@@ -552,6 +708,155 @@
                 console.error('获取操作建议失败:', error);
                 document.getElementById('actionsList').innerHTML = '<div class="loading-text">加载失败</div>';
             }
+        }
+        
+        // 加载持仓数据
+        let profitChart = null;
+        async function loadPortfolio() {
+            try {
+                const response = await fetch('/api/portfolio');
+                const data = await response.json();
+                
+                const container = document.getElementById('portfolioContent');
+                
+                if (!data.has_position) {
+                    container.innerHTML = `
+                        <div class="no-position">
+                            <p>暂无持仓记录</p>
+                            <p><a href="/trades">点击添加第一笔买入记录</a></p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                const s = data.summary;
+                const suggestion = data.sell_suggestion;
+                const profitClass = s.profit_loss >= 0 ? 'profit' : 'loss';
+                const suggestionClass = suggestion.should_sell ? 'should-sell' : 'hold';
+                const suggestionIcon = suggestion.should_sell ? '⚠️' : 'ℹ️';
+                const suggestionTitle = suggestion.should_sell ? '建议卖出' : '继续持有';
+                
+                container.innerHTML = `
+                    <div class="sell-suggestion ${suggestionClass}">
+                        <h4>${suggestionIcon} ${suggestionTitle}</h4>
+                        <p>${suggestion.reason}</p>
+                        <p style="font-size: 12px; color: #666; margin-top: 8px;">
+                            当前收益: ${suggestion.current_return}% | 最高收益: ${suggestion.max_return}% | 回撤: ${suggestion.drawdown}%
+                        </p>
+                    </div>
+                    <div class="portfolio-summary">
+                        <div class="portfolio-item">
+                            <div class="label">总成本</div>
+                            <div class="value">￥${s.total_cost.toLocaleString()}</div>
+                        </div>
+                        <div class="portfolio-item">
+                            <div class="label">当前市值</div>
+                            <div class="value">￥${s.current_value.toLocaleString()}</div>
+                        </div>
+                        <div class="portfolio-item">
+                            <div class="label">浮动盈亏</div>
+                            <div class="value ${profitClass}">${s.profit_loss >= 0 ? '+' : ''}￥${s.profit_loss.toLocaleString()}</div>
+                        </div>
+                        <div class="portfolio-item">
+                            <div class="label">收益率</div>
+                            <div class="value ${profitClass}">${s.return_rate >= 0 ? '+' : ''}${s.return_rate}%</div>
+                        </div>
+                        <div class="portfolio-item">
+                            <div class="label">持仓份额</div>
+                            <div class="value">${s.total_shares.toFixed(2)}</div>
+                        </div>
+                        <div class="portfolio-item">
+                            <div class="label">成本均价</div>
+                            <div class="value">${s.avg_cost.toFixed(2)}</div>
+                        </div>
+                        <div class="portfolio-item">
+                            <div class="label">定投次数</div>
+                            <div class="value">${s.trade_count}次</div>
+                        </div>
+                        <div class="portfolio-item">
+                            <div class="label">首次定投</div>
+                            <div class="value">${s.first_trade_date}</div>
+                        </div>
+                    </div>
+                    <h3 style="margin-bottom: 10px;">盈亏曲线</h3>
+                    <div class="profit-chart-container">
+                        <canvas id="profitChart"></canvas>
+                    </div>
+                `;
+                
+                // 绘制盈亏曲线
+                renderProfitChart(data.profit_curve);
+                
+            } catch (error) {
+                console.error('获取持仓数据失败:', error);
+                document.getElementById('portfolioContent').innerHTML = '<div class="loading-text">加载失败</div>';
+            }
+        }
+        
+        function renderProfitChart(profitCurve) {
+            const ctx = document.getElementById('profitChart');
+            if (!ctx) return;
+            
+            if (profitChart) {
+                profitChart.destroy();
+            }
+            
+            const dates = profitCurve.map(d => d.date);
+            const returns = profitCurve.map(d => d.return_rate);
+            
+            profitChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: '收益率(%)',
+                        data: returns,
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        fill: true,
+                        tension: 0.1,
+                        pointRadius: 0
+                    }, {
+                        label: '目标止盈线(20%)',
+                        data: dates.map(() => 20),
+                        borderColor: '#e74c3c',
+                        borderDash: [5, 5],
+                        pointRadius: 0,
+                        fill: false
+                    }, {
+                        label: '零线',
+                        data: dates.map(() => 0),
+                        borderColor: '#999',
+                        borderDash: [2, 2],
+                        pointRadius: 0,
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top'
+                        }
+                    },
+                    scales: {
+                        x: {
+                            display: true,
+                            ticks: {
+                                maxTicksLimit: 10
+                            }
+                        },
+                        y: {
+                            display: true,
+                            title: {
+                                display: true,
+                                text: '收益率(%)'
+                            }
+                        }
+                    }
+                }
+            });
         }
         
         // 加载走势数据

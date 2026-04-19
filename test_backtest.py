@@ -57,7 +57,7 @@ def main():
         # 获取数据
         print("正在加载数据...")
         records = IndexData.query.filter(
-            IndexData.index_code == '000300',
+            IndexData.index_code == '510300',
             IndexData.date >= datetime(2015, 1, 1)
         ).order_by(IndexData.date.asc()).all()
         

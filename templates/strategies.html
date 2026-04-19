@@ -253,15 +253,27 @@
             <div class="strategy-grid">
                 <div class="strategy-info">
                     <h3>目标收益率止盈</h3>
-                    <p>当累计收益率达到目标值（20%）时，触发止盈，卖出50%仓位锁定利润，剩余50%继续定投，开启新一轮循环。</p>
+                    <p>当累计收益率达到目标值（20%）时，触发止盈，卖出50%仓位锁定利润。简单直接，但可能在震荡市频繁触发。</p>
                 </div>
                 <div class="strategy-info">
                     <h3>移动止盈</h3>
-                    <p>先达到目标收益（20%），然后继续跟踪，当从最高点回撤一定比例（10%）时止盈，可能获得更高收益。</p>
+                    <p>达到目标收益后继续跟踪，从最高点回撤10%时止盈。能捕捉更大涨幅，但可能回撤过大。</p>
+                </div>
+                <div class="strategy-info">
+                    <h3>分阶段止盈 ⭐推荐</h3>
+                    <p>不同收益阶段采用不同回撤阈值：20-25%回撤5%，25-30%回撤7%，30%+回撤10%。智能适应收益水平。</p>
+                </div>
+                <div class="strategy-info">
+                    <h3>波动率自适应 ⭐推荐</h3>
+                    <p>根据市场波动率动态调整回撤阈值：高波动放宽阈值避免被震荡洗出，低波动收紧阈值及时锁定利润。</p>
+                </div>
+                <div class="strategy-info">
+                    <h3>时间衰减止盈</h3>
+                    <p>持有时间越长，止盈阈值越宽松。持有&lt;1年回撤8%，1-2年回撤10%，2-3年回撤12%，&gt;3年回撤15%。</p>
                 </div>
                 <div class="strategy-info">
                     <h3>无止盈</h3>
-                    <p>传统定投方式，只买不卖，长期持有，适合长期看好市场的投资者。</p>
+                    <p>传统定投方式，只买不卖，长期持有。适合长期看好市场的投资者，但需承受较大回撤。</p>
                 </div>
             </div>
         </div>
@@ -273,7 +285,35 @@
                 <input type="date" id="startDate" value="2015-01-01">
                 <label>结束日期：</label>
                 <input type="date" id="endDate">
-                <button class="btn btn-primary" onclick="runBacktest()">运行回测</button>
+            </div>
+            <div class="filter-bar" style="margin-top: 15px;">
+                <label>定投日期：</label>
+                <div id="investmentDaysSelector" style="display: inline-block;">
+                    <label style="font-weight: normal; margin-right: 10px;"><input type="checkbox" value="1" checked> 1号</label>
+                    <label style="font-weight: normal; margin-right: 10px;"><input type="checkbox" value="15" checked> 15号</label>
+                    <label style="font-weight: normal; margin-right: 10px;"><input type="checkbox" value="25" checked> 25号</label>
+                </div>
+                <button class="btn btn-secondary" onclick="toggleAllDays()" style="margin-left: 10px;">展开全部</button>
+            </div>
+            <div id="allDaysSelector" style="display: none; margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 5px;">
+                <div style="display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px;">
+                    <script>
+                        for (let i = 1; i <= 31; i++) {
+                            document.write(`<label style="font-weight: normal; font-size: 12px;"><input type="checkbox" value="${i}" ${[1,15,25].includes(i) ? 'checked' : ''}> ${i}号</label>`);
+                        }
+                    </script>
+                </div>
+            </div>
+            <div class="filter-bar" style="margin-top: 15px;">
+                <label>止盈策略：</label>
+                <select id="stopProfitMethod" style="padding: 6px 12px; border: 1px solid #ddd; border-radius: 4px;">
+                    <option value="target">目标止盈20%</option>
+                    <option value="trailing" selected>移动止盈20%-10%</option>
+                    <option value="tiered">分阶段止盈 ⭐</option>
+                    <option value="volatility">波动率自适应 ⭐</option>
+                    <option value="time">时间衰减止盈</option>
+                </select>
+                <button class="btn btn-primary" onclick="runBacktest()" style="margin-left: 10px;">运行回测</button>
             </div>
         </div>
         
@@ -335,10 +375,41 @@
             runBacktest();
         });
         
+        // 切换显示全部日期选择器
+        function toggleAllDays() {
+            const selector = document.getElementById('allDaysSelector');
+            const btn = event.target;
+            if (selector.style.display === 'none') {
+                selector.style.display = 'block';
+                btn.textContent = '收起';
+            } else {
+                selector.style.display = 'none';
+                btn.textContent = '展开全部';
+            }
+        }
+        
+        // 获取选中的定投日期
+        function getSelectedInvestmentDays() {
+            const allDaysVisible = document.getElementById('allDaysSelector').style.display !== 'none';
+            const checkboxes = allDaysVisible 
+                ? document.querySelectorAll('#allDaysSelector input[type="checkbox"]:checked')
+                : document.querySelectorAll('#investmentDaysSelector input[type="checkbox"]:checked');
+            
+            const days = Array.from(checkboxes).map(cb => parseInt(cb.value));
+            return days.sort((a, b) => a - b);
+        }
+        
         // 运行回测
         async function runBacktest() {
             const startDate = document.getElementById('startDate').value;
             const endDate = document.getElementById('endDate').value;
+            const investmentDays = getSelectedInvestmentDays();
+            const stopProfitMethod = document.getElementById('stopProfitMethod').value;
+            
+            if (investmentDays.length === 0) {
+                alert('请至少选择一个定投日期');
+                return;
+            }
             
             document.getElementById('loading').classList.add('show');
             document.getElementById('resultsCard').style.display = 'none';
@@ -346,7 +417,8 @@
             document.getElementById('returnChartCard').style.display = 'none';
             
             try {
-                const response = await fetch(`/api/strategies/backtest?start_date=${startDate}&end_date=${endDate}`);
+                const daysParam = investmentDays.join(',');
+                const response = await fetch(`/api/strategies/backtest?start_date=${startDate}&end_date=${endDate}&investment_days=${daysParam}&stop_profit_method=${stopProfitMethod}`);
                 const data = await response.json();
                 
                 if (data.error) {
@@ -446,6 +518,12 @@
         
         // 显示图表
         function displayCharts(chartData) {
+            // 检查数据是否有效
+            if (!chartData || !chartData.dates || !chartData.series || Object.keys(chartData.series).length === 0) {
+                console.warn('图表数据为空或格式不正确');
+                return;
+            }
+            
             const dates = chartData.dates;
             const series = chartData.series;
             

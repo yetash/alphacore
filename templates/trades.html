@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>买入记录管理 - 沪深300定投分析系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+        }
+        
+        header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        
+        .nav {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        
+        .nav a {
+            padding: 12px 24px;
+            background: white;
+            color: #667eea;
+            text-decoration: none;
+            border-radius: 8px;
+            font-weight: 500;
+            transition: all 0.3s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .nav a:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        
+        .nav a.active {
+            background: #667eea;
+            color: white;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        
+        .card h2 {
+            font-size: 20px;
+            margin-bottom: 20px;
+            color: #333;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #5568d3;
+        }
+        
+        .btn-danger {
+            background: #e74c3c;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #c0392b;
+        }
+        
+        .btn-secondary {
+            background: #e0e0e0;
+            color: #333;
+        }
+        
+        .btn-sm {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #333;
+        }
+        
+        .form-group input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        
+        th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #666;
+        }
+        
+        tr:hover {
+            background: #f8f9fa;
+        }
+        
+        .actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal.show {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 500px;
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .modal-header h3 {
+            font-size: 18px;
+        }
+        
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #666;
+        }
+        
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .current-price-hint {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>买入记录管理</h1>
+            <p>记录您的实际定投操作，追踪持仓盈亏</p>
+        </header>
+        
+        <nav class="nav">
+            <a href="/">仪表盘</a>
+            <a href="/strategies">策略对比</a>
+            <a href="/trades" class="active">买入记录</a>
+        </nav>
+        
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2>我的买入记录</h2>
+                <button class="btn btn-primary" onclick="showAddModal()">+ 添加买入</button>
+            </div>
+            
+            <div id="tradesContent">
+                <div class="empty-state">加载中...</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 添加/编辑弹窗 -->
+    <div class="modal" id="tradeModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">添加买入记录</h3>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            <form id="tradeForm">
+                <input type="hidden" id="tradeId">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>买入日期</label>
+                        <input type="date" id="tradeDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label>买入价格</label>
+                        <input type="number" id="buyPrice" step="0.01" required placeholder="指数点位">
+                        <div class="current-price-hint" id="currentPriceHint">当前价格: 加载中...</div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>买入金额 (元)</label>
+                    <input type="number" id="amount" step="0.01" required placeholder="投入金额">
+                </div>
+                <div class="form-group">
+                    <label>备注 (可选)</label>
+                    <input type="text" id="note" placeholder="如：月定投、补仓等">
+                </div>
+            </form>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveTrade()">保存</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let currentPrice = 0;
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            loadTrades();
+            loadCurrentPrice();
+        });
+        
+        async function loadCurrentPrice() {
+            try {
+                const response = await fetch('/api/index/current');
+                const data = await response.json();
+                currentPrice = data.close_price;
+                document.getElementById('currentPriceHint').textContent = `当前价格: ${currentPrice.toFixed(2)}`;
+            } catch (error) {
+                console.error('获取当前价格失败:', error);
+            }
+        }
+        
+        async function loadTrades() {
+            try {
+                const response = await fetch('/api/trades');
+                const trades = await response.json();
+                
+                const container = document.getElementById('tradesContent');
+                
+                if (trades.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <p>暂无买入记录</p>
+                            <p style="margin-top: 10px;">点击右上角"添加买入"开始记录</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                // 计算累计数据
+                let totalCost = 0;
+                let totalShares = 0;
+                
+                const tableRows = trades.map((trade, index) => {
+                    totalCost += trade.amount;
+                    totalShares += trade.shares;
+                    const avgCost = totalCost / totalShares;
+                    
+                    return `
+                        <tr>
+                            <td>${index + 1}</td>
+                            <td>${trade.trade_date}</td>
+                            <td>${trade.buy_price.toFixed(2)}</td>
+                            <td>¥${trade.amount.toLocaleString()}</td>
+                            <td>${trade.shares.toFixed(4)}</td>
+                            <td>${avgCost.toFixed(2)}</td>
+                            <td>${trade.note || '-'}</td>
+                            <td class="actions">
+                                <button class="btn btn-secondary btn-sm" onclick="editTrade(${trade.id}, '${trade.trade_date}', ${trade.buy_price}, ${trade.amount}, '${trade.note || ''}')">编辑</button>
+                                <button class="btn btn-danger btn-sm" onclick="deleteTrade(${trade.id})">删除</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+                
+                container.innerHTML = `
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>买入日期</th>
+                                <th>买入价格</th>
+                                <th>买入金额</th>
+                                <th>份额</th>
+                                <th>累计均价</th>
+                                <th>备注</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${tableRows}
+                        </tbody>
+                        <tfoot>
+                            <tr style="font-weight: bold; background: #f0f0f0;">
+                                <td colspan="3">合计</td>
+                                <td>¥${totalCost.toLocaleString()}</td>
+                                <td>${totalShares.toFixed(4)}</td>
+                                <td>${(totalCost / totalShares).toFixed(2)}</td>
+                                <td colspan="2"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                `;
+                
+            } catch (error) {
+                console.error('加载买入记录失败:', error);
+                document.getElementById('tradesContent').innerHTML = '<div class="empty-state">加载失败</div>';
+            }
+        }
+        
+        function showAddModal() {
+            document.getElementById('modalTitle').textContent = '添加买入记录';
+            document.getElementById('tradeId').value = '';
+            document.getElementById('tradeDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('buyPrice').value = currentPrice.toFixed(2);
+            document.getElementById('amount').value = '';
+            document.getElementById('note').value = '';
+            document.getElementById('tradeModal').classList.add('show');
+        }
+        
+        function editTrade(id, date, price, amount, note) {
+            document.getElementById('modalTitle').textContent = '编辑买入记录';
+            document.getElementById('tradeId').value = id;
+            document.getElementById('tradeDate').value = date;
+            document.getElementById('buyPrice').value = price;
+            document.getElementById('amount').value = amount;
+            document.getElementById('note').value = note;
+            document.getElementById('tradeModal').classList.add('show');
+        }
+        
+        function closeModal() {
+            document.getElementById('tradeModal').classList.remove('show');
+        }
+        
+        async function saveTrade() {
+            const id = document.getElementById('tradeId').value;
+            const data = {
+                trade_date: document.getElementById('tradeDate').value,
+                buy_price: parseFloat(document.getElementById('buyPrice').value),
+                amount: parseFloat(document.getElementById('amount').value),
+                note: document.getElementById('note').value
+            };
+            
+            try {
+                let response;
+                if (id) {
+                    // 编辑
+                    response = await fetch(`/api/trades/${id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(data)
+                    });
+                } else {
+                    // 添加
+                    response = await fetch('/api/trades', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(data)
+                    });
+                }
+                
+                const result = await response.json();
+                if (result.error) {
+                    alert('保存失败: ' + result.error);
+                    return;
+                }
+                
+                closeModal();
+                loadTrades();
+            } catch (error) {
+                alert('保存失败: ' + error.message);
+            }
+        }
+        
+        async function deleteTrade(id) {
+            if (!confirm('确定要删除这条记录吗？')) return;
+            
+            try {
+                const response = await fetch(`/api/trades/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                const result = await response.json();
+                if (result.error) {
+                    alert('删除失败: ' + result.error);
+                    return;
+                }
+                
+                loadTrades();
+            } catch (error) {
+                alert('删除失败: ' + error.message);
+            }
+        }
+    </script>
+</body>
+</html>

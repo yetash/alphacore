@@ -115,3 +115,30 @@ class DataUpdateLog(db.Model):
     status = db.Column(db.String(20), default='success')  # success/failed
     message = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=datetime.now)
+
+
+class TradeRecord(db.Model):
+    """用户实际买入记录表"""
+    __tablename__ = 'trade_records'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    trade_date = db.Column(db.Date, nullable=False)  # 买入日期
+    index_code = db.Column(db.String(10), nullable=False, default='000300')
+    buy_price = db.Column(db.Float, nullable=False)  # 买入价格
+    amount = db.Column(db.Float, nullable=False)  # 买入金额
+    shares = db.Column(db.Float, nullable=False)  # 买入份额
+    note = db.Column(db.String(200))  # 备注
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'trade_date': self.trade_date.strftime('%Y-%m-%d'),
+            'index_code': self.index_code,
+            'buy_price': self.buy_price,
+            'amount': self.amount,
+            'shares': self.shares,
+            'note': self.note,
+            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S') if self.created_at else None
+        }
